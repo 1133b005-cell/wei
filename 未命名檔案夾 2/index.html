@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鬼屋探險</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0a;
+    color: #c0b08a;
+    font-family: 'Noto Serif TC', 'Noto Serif', Georgia, serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #game-container {
+    width: 420px;
+    max-width: 96vw;
+    position: relative;
+  }
+
+  /* Title screen */
+  #title-screen {
+    text-align: center;
+    padding: 40px 20px;
+  }
+  #title-screen h1 {
+    font-size: 2.4rem;
+    color: #d4c08a;
+    letter-spacing: 0.15em;
+    text-shadow: 0 0 30px rgba(180,120,40,0.4);
+    margin-bottom: 8px;
+  }
+  #title-screen .subtitle {
+    font-size: 0.95rem;
+    color: #6a5a3a;
+    letter-spacing: 0.2em;
+    margin-bottom: 50px;
+  }
+  #title-screen .candle {
+    font-size: 3rem;
+    display: block;
+    margin-bottom: 24px;
+    animation: flicker 2.5s ease-in-out infinite;
+  }
+  #start-btn {
+    background: transparent;
+    border: 1px solid #5a4a2a;
+    color: #c0a060;
+    font-family: inherit;
+    font-size: 1rem;
+    letter-spacing: 0.2em;
+    padding: 14px 40px;
+    cursor: pointer;
+    transition: border-color 0.3s, color 0.3s, box-shadow 0.3s;
+  }
+  #start-btn:hover {
+    border-color: #c0a060;
+    color: #e8d080;
+    box-shadow: 0 0 20px rgba(180,140,40,0.15);
+  }
+
+  /* Game screen */
+  #game-screen {
+    display: none;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .room-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-bottom: 1px solid #2a2218;
+    font-size: 0.78rem;
+    color: #5a4a2a;
+    letter-spacing: 0.1em;
+  }
+  .room-name { color: #8a7040; }
+  .hp-bar {
+    display: flex;
+    gap: 4px;
+  }
+  .hp-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #5a1a1a;
+    transition: background 0.3s;
+  }
+  .hp-dot.alive { background: #c03030; }
+
+  /* Room visual */
+  .room-visual {
+    position: relative;
+    height: 220px;
+    background: #0e0c0a;
+    border: 1px solid #1e1a12;
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  /* Room background art using CSS */
+  .room-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 110%, #1a140a 0%, transparent 60%),
+      radial-gradient(ellipse at 20% 80%, #120e08 0%, transparent 40%),
+      radial-gradient(ellipse at 80% 80%, #100e08 0%, transparent 40%);
+  }
+
+  /* Floor */
+  .room-floor {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 60px;
+    background: linear-gradient(to top, #12100a, transparent);
+    border-top: 1px solid #2a2218;
+  }
+
+  /* Door */
+  .room-door {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 56px;
+    height: 90px;
+    border: 1px solid #3a2a10;
+    border-bottom: none;
+    background: #0a0804;
+    border-radius: 4px 4px 0 0;
+    transition: background 0.4s;
+  }
+  .room-door.open { background: #000; border-color: #2a1a06; }
+  .door-knob {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #5a4020;
+  }
+
+  /* Windows */
+  .window {
+    position: absolute;
+    width: 38px; height: 48px;
+    border: 1px solid #2a2010;
+    background: #060608;
+    top: 40px;
+  }
+  .window-left { left: 40px; }
+  .window-right { right: 40px; }
+  .window::after {
+    content: '';
+    position: absolute;
+    left: 50%; top: 0; bottom: 0;
+    width: 1px;
+    background: #1a1810;
+  }
+  .window::before {
+    content: '';
+    position: absolute;
+    top: 50%; left: 0; right: 0;
+    height: 1px;
+    background: #1a1810;
+  }
+
+  /* Room description text */
+  .room-desc-overlay {
+    position: absolute;
+    bottom: 70px;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 0.8rem;
+    color: #4a3a20;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+  }
+
+  /* Scare overlay */
+  #scare-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    cursor: pointer;
+  }
+  #scare-overlay.show { display: flex; }
+
+  .ghost-face {
+    font-size: 8rem;
+    animation: scare-appear 0.1s ease-out;
+    filter: brightness(0.9);
+  }
+  #scare-face {
+    width: 220px;
+    height: 260px;
+    animation: scare-appear 0.08s ease-out;
+    filter: drop-shadow(0 0 18px rgba(180,0,0,0.5));
+  }
+  #scare-face svg {
+    width: 220px;
+    height: 260px;
+    display: block;
+  }
+  .scare-text {
+    margin-top: 24px;
+    font-size: 1.6rem;
+    color: #cc2020;
+    letter-spacing: 0.1em;
+    animation: scare-appear 0.15s ease-out;
+  }
+  .scare-sub {
+    margin-top: 12px;
+    font-size: 0.8rem;
+    color: #4a1010;
+    letter-spacing: 0.15em;
+  }
+
+  /* Choices */
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background: #0e0c08;
+  }
+  .choice-btn {
+    background: #0e0c08;
+    border: none;
+    border-top: 1px solid #1e1a10;
+    color: #8a7040;
+    font-family: inherit;
+    font-size: 0.88rem;
+    padding: 14px 18px;
+    text-align: left;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: background 0.2s, color 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .choice-btn:hover {
+    background: #141008;
+    color: #c0a060;
+  }
+  .choice-btn .arrow { opacity: 0.4; font-style: normal; }
+
+  /* Status messages */
+  .status-bar {
+    padding: 10px 16px;
+    font-size: 0.78rem;
+    color: #4a3a1a;
+    border-top: 1px solid #1a1610;
+    min-height: 38px;
+    letter-spacing: 0.05em;
+    font-style: italic;
+  }
+
+  /* Dead screen */
+  #dead-screen {
+    display: none;
+    text-align: center;
+    padding: 40px 20px;
+  }
+  #dead-screen .skull { font-size: 3.5rem; margin-bottom: 20px; display: block; }
+  #dead-screen h2 { color: #8a1010; font-size: 1.6rem; letter-spacing: 0.1em; margin-bottom: 8px; }
+  #dead-screen p { color: #4a2010; font-size: 0.9rem; margin-bottom: 30px; }
+  .retry-btn {
+    background: transparent;
+    border: 1px solid #3a1010;
+    color: #7a2020;
+    font-family: inherit;
+    font-size: 0.9rem;
+    letter-spacing: 0.15em;
+    padding: 12px 32px;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .retry-btn:hover { border-color: #8a2020; color: #c03030; }
+
+  /* Win screen */
+  #win-screen {
+    display: none;
+    text-align: center;
+    padding: 40px 20px;
+  }
+  #win-screen .trophy { font-size: 3.5rem; margin-bottom: 20px; display: block; }
+  #win-screen h2 { color: #8a7a30; font-size: 1.6rem; letter-spacing: 0.1em; margin-bottom: 8px; }
+  #win-screen p { color: #5a4a20; font-size: 0.9rem; margin-bottom: 30px; }
+
+  /* Animations */
+  @keyframes flicker {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    25% { opacity: 0.9; transform: scale(0.98) rotate(-1deg); }
+    50% { opacity: 1; transform: scale(1.02); }
+    75% { opacity: 0.85; transform: scale(0.99) rotate(1deg); }
+  }
+
+  @keyframes scare-appear {
+    from { transform: scale(0.4) rotate(-5deg); opacity: 0; }
+    to { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px) rotate(-1deg); }
+    40% { transform: translateX(8px) rotate(1deg); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+
+  .shake { animation: shake 0.5s ease-in-out; }
+
+  .candlelight {
+    position: absolute;
+    width: 100%; height: 100%;
+    background: radial-gradient(ellipse at 50% 100%, rgba(180,120,40,0.06) 0%, transparent 65%);
+    pointer-events: none;
+    animation: flicker 3s ease-in-out infinite;
+  }
+
+  /* Footsteps effect */
+  @keyframes footstep-fade {
+    from { opacity: 0.7; }
+    to { opacity: 0; }
+  }
+  .footstep {
+    position: absolute;
+    width: 10px; height: 14px;
+    background: rgba(60,40,20,0.4);
+    border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    animation: footstep-fade 2s ease-out forwards;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+
+  <!-- Title Screen -->
+  <div id="title-screen">
+    <span class="candle">🕯️</span>
+    <h1>鬼　屋　探　險</h1>
+    <div class="subtitle">— 你敢進去嗎 —</div>
+    <button id="start-btn" onclick="startGame()">進入鬼屋</button>
+  </div>
+
+  <!-- Game Screen -->
+  <div id="game-screen">
+    <div class="room-header">
+      <span class="room-name" id="room-name-label">大廳</span>
+      <div class="hp-bar" id="hp-bar">
+        <div class="hp-dot alive" id="hp1"></div>
+        <div class="hp-dot alive" id="hp2"></div>
+        <div class="hp-dot alive" id="hp3"></div>
+      </div>
+    </div>
+    <div class="room-visual" id="room-visual" onclick="roomClick()">
+      <div class="room-bg"></div>
+      <div class="candlelight"></div>
+      <div class="window window-left"></div>
+      <div class="window window-right"></div>
+      <div class="room-door" id="room-door"><div class="door-knob"></div></div>
+      <div class="room-floor"></div>
+      <div class="room-desc-overlay" id="room-scene-text"></div>
+    </div>
+    <div class="choices" id="choices"></div>
+    <div class="status-bar" id="status-bar">...蠟燭的火焰微微顫抖著...</div>
+  </div>
+
+  <!-- Dead Screen -->
+  <div id="dead-screen">
+    <span class="skull">💀</span>
+    <h2>你死在了鬼屋裡</h2>
+    <p>黑暗吞噬了你的靈魂...</p>
+    <button class="retry-btn" onclick="startGame()">再試一次</button>
+  </div>
+
+  <!-- Win Screen -->
+  <div id="win-screen">
+    <span class="trophy">🕯️</span>
+    <h2>你逃出來了</h2>
+    <p>天亮了。你顫抖著站在鬼屋門外，<br>回頭望去，黑暗中什麼也看不到...或許是這樣。</p>
+    <button class="retry-btn" onclick="startGame()" style="border-color:#3a4a20; color:#6a7a30;">再玩一次</button>
+  </div>
+
+</div>
+
+<!-- Scare Overlay -->
+<div id="scare-overlay" onclick="dismissScare()">
+  <div id="scare-face" style="width:220px;height:260px;"></div>
+  <div class="scare-text" id="scare-text">鬼！！</div>
+  <div class="scare-sub">點擊繼續...</div>
+</div>
+
+<!-- SVG Ghost Faces -->
+<div id="ghost-svgs" style="display:none;">
+
+<!-- 0: 女鬼 Yūrei — long hair covering face, single eye visible -->
+<svg id="ghost-0" viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="g0skin" cx="50%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#d8d0c0"/>
+      <stop offset="100%" stop-color="#9a9080"/>
+    </radialGradient>
+    <radialGradient id="g0eye" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#cc0000"/>
+      <stop offset="60%" stop-color="#880000"/>
+      <stop offset="100%" stop-color="#220000"/>
+    </radialGradient>
+  </defs>
+  <!-- Face -->
+  <ellipse cx="110" cy="118" rx="52" ry="64" fill="url(#g0skin)"/>
+  <!-- Hair mass left -->
+  <path d="M58 60 Q30 90 25 160 Q28 200 40 230 Q55 220 60 200 Q50 170 55 130 Q58 100 70 80Z" fill="#0a0806"/>
+  <!-- Hair mass right -->
+  <path d="M162 60 Q190 90 195 160 Q192 200 180 230 Q165 220 160 200 Q170 170 165 130 Q162 100 150 80Z" fill="#0a0806"/>
+  <!-- Hair top drape -->
+  <path d="M68 50 Q110 30 152 50 Q145 70 110 68 Q75 70 68 50Z" fill="#0a0806"/>
+  <!-- Hair strands over face -->
+  <path d="M80 65 Q72 100 68 145 Q74 148 78 145 Q84 100 88 68Z" fill="#0d0a08"/>
+  <path d="M95 62 Q90 95 88 140 Q94 142 97 140 Q100 95 103 64Z" fill="#0d0a08"/>
+  <path d="M125 62 Q130 95 132 140 Q138 142 141 140 Q138 95 135 64Z" fill="#0d0a08"/>
+  <path d="M142 64 Q148 100 150 148 Q156 148 158 145 Q154 100 148 67Z" fill="#0d0a08"/>
+  <!-- One visible eye (left) -->
+  <ellipse cx="94" cy="115" rx="13" ry="10" fill="url(#g0eye)"/>
+  <ellipse cx="94" cy="115" rx="6" ry="7" fill="#1a0000"/>
+  <ellipse cx="94" cy="115" rx="2.5" ry="3" fill="#000"/>
+  <ellipse cx="91" cy="112" rx="1.5" ry="1.5" fill="rgba(255,255,255,0.25)"/>
+  <!-- Mouth — slit, slightly open -->
+  <path d="M98 148 Q110 155 122 148" stroke="#3a2020" stroke-width="1.5" fill="none"/>
+  <path d="M100 149 Q110 157 120 149 Q110 160 100 149Z" fill="#1a0808"/>
+  <!-- Neck -->
+  <rect x="98" y="178" width="24" height="30" rx="4" fill="#c0b8a8"/>
+  <!-- Kimono top -->
+  <path d="M60 240 Q75 200 98 208 L110 260 L122 208 Q145 200 160 240Z" fill="#1a1820"/>
+  <path d="M98 208 Q110 218 122 208 L115 260 L105 260Z" fill="#2a2838"/>
+</svg>
+
+<!-- 1: Noh Mask Oni — rigid bone-white face, gold horns, hollow black eyes -->
+<svg id="ghost-1" viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="g1face" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#e8e0cc"/>
+      <stop offset="100%" stop-color="#a09880"/>
+    </radialGradient>
+  </defs>
+  <!-- Horns -->
+  <path d="M78 68 L65 18 L88 55Z" fill="#c8a020"/>
+  <path d="M142 68 L155 18 L132 55Z" fill="#c8a020"/>
+  <ellipse cx="78" cy="68" rx="10" ry="8" fill="#dab828"/>
+  <ellipse cx="142" cy="68" rx="10" ry="8" fill="#dab828"/>
+  <!-- Face -->
+  <path d="M62 90 Q60 145 68 175 Q85 210 110 212 Q135 210 152 175 Q160 145 158 90 Q140 68 110 66 Q80 68 62 90Z" fill="url(#g1face)"/>
+  <!-- Brow ridges -->
+  <path d="M72 100 Q90 92 105 98" stroke="#7a6840" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M148 100 Q130 92 115 98" stroke="#7a6840" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- Eyes — hollow black with glowing ring -->
+  <ellipse cx="92" cy="118" rx="16" ry="14" fill="#080604"/>
+  <ellipse cx="128" cy="118" rx="16" ry="14" fill="#080604"/>
+  <ellipse cx="92" cy="118" rx="16" ry="14" fill="none" stroke="#604010" stroke-width="2"/>
+  <ellipse cx="128" cy="118" rx="16" ry="14" fill="none" stroke="#604010" stroke-width="2"/>
+  <!-- Faint gold iris glow -->
+  <ellipse cx="92" cy="118" rx="6" ry="6" fill="#1a1000"/>
+  <ellipse cx="128" cy="118" rx="6" ry="6" fill="#1a1000"/>
+  <ellipse cx="90" cy="116" rx="2" ry="2" fill="rgba(200,160,0,0.2)"/>
+  <ellipse cx="126" cy="116" rx="2" ry="2" fill="rgba(200,160,0,0.2)"/>
+  <!-- Nose -->
+  <path d="M106 140 Q110 150 114 140" stroke="#8a7a60" stroke-width="2" fill="none"/>
+  <!-- Mouth — wide rictus grin -->
+  <path d="M78 168 Q94 158 110 160 Q126 158 142 168" stroke="#5a3010" stroke-width="2" fill="none"/>
+  <path d="M80 169 Q95 180 110 178 Q125 180 140 169 Q126 160 110 162 Q94 160 80 169Z" fill="#1a0808"/>
+  <!-- Teeth -->
+  <rect x="88" y="168" width="8" height="10" rx="1" fill="#e0d8c0"/>
+  <rect x="98" y="166" width="8" height="12" rx="1" fill="#e0d8c0"/>
+  <rect x="108" y="166" width="8" height="12" rx="1" fill="#e0d8c0"/>
+  <rect x="118" y="168" width="8" height="10" rx="1" fill="#e0d8c0"/>
+  <!-- Neck / body hint -->
+  <rect x="97" y="212" width="26" height="20" rx="3" fill="#c8c0b0"/>
+</svg>
+
+<!-- 2: Gashadokuro — giant skull face, cracked, glowing eyes -->
+<svg id="ghost-2" viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="g2eye" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff6600"/>
+      <stop offset="70%" stop-color="#cc2200"/>
+      <stop offset="100%" stop-color="#220800"/>
+    </radialGradient>
+  </defs>
+  <!-- Skull dome -->
+  <path d="M40 130 Q38 68 110 50 Q182 68 180 130 Q182 170 165 185 Q148 198 132 198 L132 230 L88 230 L88 198 Q72 198 55 185 Q38 170 40 130Z" fill="#1e1c18"/>
+  <!-- Bone texture on dome -->
+  <path d="M70 70 Q80 60 95 62" stroke="#2e2c28" stroke-width="1.5" fill="none"/>
+  <path d="M145 68 Q158 72 162 85" stroke="#2e2c28" stroke-width="1.5" fill="none"/>
+  <path d="M50 120 Q48 108 54 98" stroke="#2e2c28" stroke-width="1.5" fill="none"/>
+  <!-- Crack lines -->
+  <path d="M110 55 L105 85 L112 100 L108 130" stroke="#3a3630" stroke-width="1" fill="none"/>
+  <path d="M105 85 L92 90" stroke="#3a3630" stroke-width="1" fill="none"/>
+  <!-- Eye sockets -->
+  <ellipse cx="84" cy="122" rx="26" ry="24" fill="#080604"/>
+  <ellipse cx="136" cy="122" rx="26" ry="24" fill="#080604"/>
+  <!-- Glowing orange eyes -->
+  <ellipse cx="84" cy="122" rx="14" ry="13" fill="url(#g2eye)"/>
+  <ellipse cx="136" cy="122" rx="14" ry="13" fill="url(#g2eye)"/>
+  <ellipse cx="84" cy="122" rx="5" ry="5" fill="#1a0800"/>
+  <ellipse cx="136" cy="122" rx="5" ry="5" fill="#1a0800"/>
+  <!-- Nose cavity -->
+  <path d="M104 152 L110 168 L116 152 Q110 145 104 152Z" fill="#080604"/>
+  <!-- Cheekbones -->
+  <path d="M50 140 Q60 148 70 145" stroke="#2a2820" stroke-width="2" fill="none"/>
+  <path d="M170 140 Q160 148 150 145" stroke="#2a2820" stroke-width="2" fill="none"/>
+  <!-- Jaw -->
+  <path d="M62 185 Q88 198 132 198 Q158 185 165 185 Q162 195 155 200 Q140 210 110 212 Q80 210 65 200 Q58 195 55 185Z" fill="#1a1816"/>
+  <!-- Teeth on lower jaw -->
+  <rect x="78" y="196" width="10" height="15" rx="2" fill="#1e1c18"/>
+  <rect x="91" y="194" width="10" height="17" rx="2" fill="#1e1c18"/>
+  <rect x="104" y="193" width="12" height="18" rx="2" fill="#1e1c18"/>
+  <rect x="119" y="194" width="10" height="17" rx="2" fill="#1e1c18"/>
+  <rect x="132" y="196" width="10" height="15" rx="2" fill="#1e1c18"/>
+  <!-- Gap lines between teeth showing darkness -->
+  <line x1="91" y1="196" x2="91" y2="210" stroke="#050402" stroke-width="1"/>
+  <line x1="104" y1="194" x2="104" y2="210" stroke="#050402" stroke-width="1"/>
+  <line x1="119" y1="194" x2="119" y2="210" stroke="#050402" stroke-width="1"/>
+  <line x1="132" y1="196" x2="132" y2="210" stroke="#050402" stroke-width="1"/>
+  <!-- Neck vertebrae hint -->
+  <ellipse cx="110" cy="238" rx="14" ry="8" fill="#161412"/>
+</svg>
+
+<!-- 3: Onryō — vengeful spirit, blood tears, white face, dark hollow eyes -->
+<svg id="ghost-3" viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="g3face" cx="50%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#f0ece4"/>
+      <stop offset="100%" stop-color="#b0a898"/>
+    </radialGradient>
+  </defs>
+  <!-- White kimono shroud -->
+  <path d="M30 260 Q50 200 75 190 L88 260Z" fill="#e8e4dc"/>
+  <path d="M190 260 Q170 200 145 190 L132 260Z" fill="#e8e4dc"/>
+  <!-- Hair -->
+  <path d="M62 72 Q55 30 80 10 Q110 0 140 10 Q165 30 158 72 Q145 55 110 52 Q75 55 62 72Z" fill="#080606"/>
+  <path d="M62 72 Q48 110 42 160 Q48 165 52 162 Q58 115 65 80Z" fill="#0a0808"/>
+  <path d="M158 72 Q172 110 178 160 Q172 165 168 162 Q162 115 155 80Z" fill="#0a0808"/>
+  <!-- Face -->
+  <path d="M68 90 Q65 140 70 168 Q85 205 110 208 Q135 205 150 168 Q155 140 152 90 Q135 70 110 68 Q85 70 68 90Z" fill="url(#g3face)"/>
+  <!-- Eye hollows -->
+  <ellipse cx="92" cy="118" rx="18" ry="15" fill="#0a0808"/>
+  <ellipse cx="128" cy="118" rx="18" ry="15" fill="#0a0808"/>
+  <!-- Dark iris with faint white ring -->
+  <ellipse cx="92" cy="118" rx="10" ry="10" fill="#0e0c0c"/>
+  <ellipse cx="128" cy="118" rx="10" ry="10" fill="#0e0c0c"/>
+  <ellipse cx="92" cy="118" rx="10" ry="10" fill="none" stroke="#3a3030" stroke-width="1"/>
+  <ellipse cx="128" cy="118" rx="10" ry="10" fill="none" stroke="#3a3030" stroke-width="1"/>
+  <!-- Pupils -->
+  <ellipse cx="93" cy="119" rx="4" ry="5" fill="#060404"/>
+  <ellipse cx="129" cy="119" rx="4" ry="5" fill="#060404"/>
+  <!-- Blood tears left -->
+  <path d="M88 132 Q86 148 84 162 Q86 164 88 162 Q90 148 92 133Z" fill="#8a0a0a"/>
+  <path d="M96 133 Q94 150 93 166 Q95 168 97 166 Q98 150 100 134Z" fill="#6a0808"/>
+  <!-- Blood tears right -->
+  <path d="M124 132 Q122 148 120 162 Q122 164 124 162 Q126 148 128 133Z" fill="#8a0a0a"/>
+  <path d="M132 133 Q130 150 129 166 Q131 168 133 166 Q134 150 136 134Z" fill="#6a0808"/>
+  <!-- Mouth — slightly open, dark inside -->
+  <path d="M96 178 Q110 172 124 178" stroke="#2a1010" stroke-width="2" fill="none"/>
+  <path d="M98 179 Q110 185 122 179 Q110 190 98 179Z" fill="#180808"/>
+  <!-- Hair strands over face -->
+  <path d="M78 72 L74 120 L76 122 L80 72Z" fill="#100e0c"/>
+  <path d="M88 68 L86 115 L89 116 L91 68Z" fill="#100e0c"/>
+  <!-- Neck -->
+  <rect x="97" y="208" width="26" height="28" rx="3" fill="#d8d4cc"/>
+</svg>
+
+<!-- 4: Kuchisake-onna — slit mouth, surgical mask implied, scissors -->
+<svg id="ghost-4" viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="g4face" cx="50%" cy="42%" r="50%">
+      <stop offset="0%" stop-color="#ddd5c5"/>
+      <stop offset="100%" stop-color="#9a9080"/>
+    </radialGradient>
+  </defs>
+  <!-- Hair -->
+  <path d="M65 75 Q60 30 110 22 Q160 30 155 75 Q142 55 110 52 Q78 55 65 75Z" fill="#0c0a08"/>
+  <path d="M65 75 Q50 120 48 175 Q55 178 58 175 Q62 122 68 82Z" fill="#0e0c0a"/>
+  <path d="M155 75 Q170 120 172 175 Q165 178 162 175 Q158 122 152 82Z" fill="#0e0c0a"/>
+  <!-- Face base -->
+  <ellipse cx="110" cy="128" rx="52" ry="62" fill="url(#g4face)"/>
+  <!-- Eyes — sharp, narrowed, unnatural intensity -->
+  <path d="M78 108 Q92 100 106 108 Q92 118 78 108Z" fill="#0a0808"/>
+  <path d="M114 108 Q128 100 142 108 Q128 118 114 108Z" fill="#0a0808"/>
+  <ellipse cx="92" cy="109" rx="5" ry="6" fill="#060404"/>
+  <ellipse cx="128" cy="109" rx="5" ry="6" fill="#060404"/>
+  <ellipse cx="90" cy="107" rx="2" ry="2" fill="rgba(255,255,255,0.2)"/>
+  <ellipse cx="126" cy="107" rx="2" ry="2" fill="rgba(255,255,255,0.2)"/>
+  <!-- Nose subtle -->
+  <path d="M106 135 Q110 142 114 135" stroke="#8a7a68" stroke-width="1.5" fill="none"/>
+  <!-- Slit mouth — wide cut from ear to ear -->
+  <path d="M60 162 Q85 150 110 152 Q135 150 160 162" stroke="#660000" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <!-- Inner mouth darkness -->
+  <path d="M62 163 Q86 172 110 170 Q134 172 158 163 Q135 152 110 154 Q85 152 62 163Z" fill="#1a0404"/>
+  <!-- Teeth top row -->
+  <rect x="80" y="162" width="7" height="8" rx="1" fill="#e8e0d0"/>
+  <rect x="89" y="160" width="7" height="10" rx="1" fill="#e8e0d0"/>
+  <rect x="98" y="159" width="8" height="11" rx="1" fill="#e8e0d0"/>
+  <rect x="108" y="159" width="8" height="11" rx="1" fill="#e8e0d0"/>
+  <rect x="118" y="160" width="7" height="10" rx="1" fill="#e8e0d0"/>
+  <rect x="127" y="162" width="7" height="8" rx="1" fill="#e8e0d0"/>
+  <!-- Scar lines extending from mouth corners -->
+  <path d="M60 162 Q52 158 48 152" stroke="#550000" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M160 162 Q168 158 172 152" stroke="#550000" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- Scissors (held up) -->
+  <g transform="translate(150,195) rotate(-30)">
+    <rect x="-2" y="-30" width="4" height="40" rx="2" fill="#505050"/>
+    <rect x="-2" y="-30" width="4" height="40" rx="2" fill="#505050" transform="rotate(18, 0, 5)"/>
+    <ellipse cx="-4" cy="12" rx="7" ry="5" fill="none" stroke="#505050" stroke-width="2"/>
+    <ellipse cx="6" cy="15" rx="7" ry="5" fill="none" stroke="#505050" stroke-width="2"/>
+  </g>
+  <!-- Neck -->
+  <rect x="97" y="186" width="26" height="24" rx="3" fill="#c8c0b0"/>
+</svg>
+
+<!-- 5: Hannya mask — full demon, gold/scarlet, curved horns, fangs -->
+<svg id="ghost-5" viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="g5face" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#9a1010"/>
+      <stop offset="100%" stop-color="#3a0808"/>
+    </radialGradient>
+  </defs>
+  <!-- Curved horns -->
+  <path d="M75 72 Q55 40 70 10 Q80 35 88 60Z" fill="#c8a010"/>
+  <path d="M145 72 Q165 40 150 10 Q140 35 132 60Z" fill="#c8a010"/>
+  <!-- Face -->
+  <path d="M55 100 Q52 150 60 178 Q78 215 110 218 Q142 215 160 178 Q168 150 165 100 Q145 72 110 68 Q75 72 55 100Z" fill="url(#g5face)"/>
+  <!-- Brow ridges — heavy, wrathful -->
+  <path d="M65 95 Q88 80 108 92" stroke="#1a0808" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M155 95 Q132 80 112 92" stroke="#1a0808" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- Eyes — golden, triangular, demonic -->
+  <path d="M68 108 Q84 95 100 108 Q84 122 68 108Z" fill="#c8a010"/>
+  <path d="M120 108 Q136 95 152 108 Q136 122 120 108Z" fill="#c8a010"/>
+  <ellipse cx="84" cy="109" rx="6" ry="7" fill="#0a0400"/>
+  <ellipse cx="136" cy="109" rx="6" ry="7" fill="#0a0400"/>
+  <!-- Nose — flat, wide, skeletal -->
+  <path d="M103 148 L107 162 L113 162 L117 148 Q110 140 103 148Z" fill="#1a0606"/>
+  <!-- Mouth — wide snarl -->
+  <path d="M70 180 Q88 168 110 170 Q132 168 150 180" stroke="#0a0404" stroke-width="2" fill="none"/>
+  <path d="M72 181 Q90 195 110 192 Q130 195 148 181 Q130 170 110 172 Q90 170 72 181Z" fill="#0a0404"/>
+  <!-- Long fangs -->
+  <path d="M88 180 L83 210 L92 210 L94 180Z" fill="#f0e8d0"/>
+  <path d="M103 178 L99 215 L108 215 L112 178Z" fill="#f0e8d0"/>
+  <path d="M118 178 L122 215 L131 215 L127 180Z" fill="#f0e8d0"/>
+  <path d="M133 180 L128 210 L137 210 L142 180Z" fill="#f0e8d0"/>
+  <!-- Wrinkle lines on face -->
+  <path d="M60 120 Q68 130 65 142" stroke="#280a0a" stroke-width="1.5" fill="none"/>
+  <path d="M160 120 Q152 130 155 142" stroke="#280a0a" stroke-width="1.5" fill="none"/>
+  <path d="M88 138 Q110 132 132 138" stroke="#280a0a" stroke-width="1" fill="none"/>
+  <!-- Gold trim lines on face border -->
+  <path d="M55 100 Q52 150 60 178 Q78 215 110 218 Q142 215 160 178 Q168 150 165 100 Q145 72 110 68 Q75 72 55 100Z" fill="none" stroke="#c8a010" stroke-width="2" opacity="0.4"/>
+</svg>
+
+</div>
+
+<script>
+const rooms = [
+  {
+    id: 0,
+    name: "腐朽大廳",
+    scene: "牆上掛著褪色的肖像畫，眼睛似乎在動...",
+    choices: [
+      { text: "走向樓梯", next: 1, scare: false },
+      { text: "檢查肖像畫", next: 0, scare: true, scareData: { ghost:0, text:"畫中人開口了！", dmg: true } },
+      { text: "向右走進走廊", next: 2, scare: false },
+    ]
+  },
+  {
+    id: 1,
+    name: "黑暗樓梯間",
+    scene: "木製樓梯在你腳下嘎吱作響。上方一片漆黑。",
+    choices: [
+      { text: "繼續往上走", next: 3, scare: false },
+      { text: "快速衝上去", next: 3, scare: true, scareData: { ghost:2, text:"暗處有東西盯著你！", dmg: true } },
+      { text: "退回大廳", next: 0, scare: false },
+    ]
+  },
+  {
+    id: 2,
+    name: "廢棄廚房",
+    scene: "生鏽的刀具散落一地。水槽裡的水龍頭突然滴水。",
+    choices: [
+      { text: "打開冰箱門", next: 2, scare: true, scareData: { ghost:4, text:"裂嘴女！！！", dmg: true } },
+      { text: "走向後門", next: 4, scare: false },
+      { text: "回大廳", next: 0, scare: false },
+    ]
+  },
+  {
+    id: 3,
+    name: "二樓臥室",
+    scene: "被單在空氣中浮動著，窗戶是關著的。搖椅自己在搖。",
+    choices: [
+      { text: "掀開被單", next: 3, scare: true, scareData: { ghost:3, text:"她的臉就在你眼前！", dmg: true } },
+      { text: "走向搖椅", next: 3, scare: true, scareData: { ghost:0, text:"小女孩突然出現！！", dmg: true } },
+      { text: "衝向窗戶逃跑", next: 5, scare: false },
+    ]
+  },
+  {
+    id: 4,
+    name: "後院·霧中",
+    scene: "濃霧瀰漫，看不見兩步外的東西。地上有血跡。",
+    choices: [
+      { text: "跟著血跡走", next: 4, scare: true, scareData: { ghost:5, text:"惡靈擋在你面前！！", dmg: true } },
+      { text: "往圍牆方向跑", next: 6, scare: false },
+      { text: "回廚房", next: 2, scare: false },
+    ]
+  },
+  {
+    id: 5,
+    name: "窗外·屋頂",
+    scene: "你爬上屋頂，冷風呼嘯。遠處是出口的大門。",
+    choices: [
+      { text: "跳下去！", next: -1, scare: false },
+      { text: "沿屋頂邊緣走", next: 5, scare: true, scareData: { ghost:1, text:"能面鬼從黑暗竄出！", dmg: true } },
+    ]
+  },
+  {
+    id: 6,
+    name: "圍牆邊",
+    scene: "圍牆就在眼前。你幾乎能看到牆外的路燈。",
+    choices: [
+      { text: "翻牆逃走！", next: -1, scare: false },
+      { text: "回頭看一眼", next: 6, scare: true, scareData: { ghost:5, text:"般若就站在你身後！！！", dmg: true } },
+    ]
+  },
+];
+
+let currentRoom = 0;
+let hp = 3;
+let pendingNext = null;
+let scareActive = false;
+
+function startGame() {
+  currentRoom = 0;
+  hp = 3;
+  pendingNext = null;
+  scareActive = false;
+  document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('dead-screen').style.display = 'none';
+  document.getElementById('win-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'flex';
+  document.getElementById('scare-overlay').classList.remove('show');
+  updateHp();
+  renderRoom(0);
+}
+
+function renderRoom(id) {
+  const room = rooms[id];
+  document.getElementById('room-name-label').textContent = room.name;
+  document.getElementById('room-scene-text').textContent = room.scene;
+
+  const choicesEl = document.getElementById('choices');
+  choicesEl.innerHTML = '';
+  room.choices.forEach((c, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<span class="arrow">›</span> ${c.text}`;
+    btn.onclick = () => handleChoice(c);
+    choicesEl.appendChild(btn);
+  });
+
+  setStatus('...腳步聲在遠處迴響...');
+}
+
+function handleChoice(choice) {
+  if (scareActive) return;
+
+  if (choice.scare) {
+    pendingNext = choice.next;
+    triggerScare(choice.scareData);
+  } else {
+    if (choice.next === -1) {
+      showWin();
+    } else {
+      currentRoom = choice.next;
+      renderRoom(currentRoom);
+    }
+  }
+}
+
+function triggerScare(data) {
+  scareActive = true;
+
+  document.body.style.background = '#1a0000';
+  setTimeout(() => { document.body.style.background = '#0a0a0a'; }, 120);
+
+  const overlay = document.getElementById('scare-overlay');
+  const faceEl = document.getElementById('scare-face');
+  const svgSource = document.getElementById('ghost-' + data.ghost);
+  faceEl.innerHTML = svgSource ? svgSource.outerHTML : '';
+  document.getElementById('scare-text').textContent = data.text;
+  overlay.classList.add('show');
+
+  if (data.dmg) {
+    hp = Math.max(0, hp - 1);
+    updateHp();
+    document.getElementById('game-screen').classList.add('shake');
+    setTimeout(() => document.getElementById('game-screen').classList.remove('shake'), 500);
+  }
+}
+
+function dismissScare() {
+  if (!scareActive) return;
+  scareActive = false;
+  document.getElementById('scare-overlay').classList.remove('show');
+
+  if (hp <= 0) {
+    setTimeout(showDead, 300);
+    return;
+  }
+
+  if (pendingNext === -1) {
+    showWin();
+  } else if (pendingNext !== null) {
+    currentRoom = pendingNext;
+    pendingNext = null;
+    renderRoom(currentRoom);
+    setStatus('心跳加速，手心冒汗...');
+  }
+}
+
+function roomClick() {
+  // Ambient click feedback
+  if (!scareActive) {
+    const visual = document.getElementById('room-visual');
+    visual.style.filter = 'brightness(1.15)';
+    setTimeout(() => { visual.style.filter = ''; }, 80);
+  }
+}
+
+function updateHp() {
+  for (let i = 1; i <= 3; i++) {
+    const dot = document.getElementById('hp' + i);
+    dot.className = 'hp-dot' + (i <= hp ? ' alive' : '');
+  }
+}
+
+function setStatus(msg) {
+  document.getElementById('status-bar').textContent = msg;
+}
+
+function showDead() {
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('dead-screen').style.display = 'block';
+}
+
+function showWin() {
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('win-screen').style.display = 'block';
+}
+</script>
+</body>
+</html>
